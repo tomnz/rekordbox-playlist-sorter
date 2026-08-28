@@ -6,7 +6,10 @@ readme = "README.md"
 requires-python = ">=3.13"
 license = "MIT"
 authors = [{ name = "Tom" }]
-dependencies = []
+dependencies = [
+    "pyrekordbox>=0.4.4",
+    "pyyaml>=6.0.3",
+]
 
 [project.scripts]
 rbsorter = "rbsorter.cli:main"
@@ -22,6 +25,8 @@ dev = [
     "ruff>=0.9",
     "mypy>=1.14",
     "pre-commit>=4.0",
+    "types-psutil>=7.2.2.20260827",
+    "types-pyyaml>=6.0.12.20260815",
 ]
 
 [tool.ruff]
@@ -57,10 +62,16 @@ strict = true
 warn_unreachable = true
 pretty = true
 
+[[tool.mypy.overrides]]
+# pyrekordbox ships no py.typed marker.
+module = ["pyrekordbox.*"]
+ignore_missing_imports = true
+
 [tool.pytest.ini_options]
 minversion = "8.0"
 addopts = "-ra --strict-markers --strict-config"
 testpaths = ["tests"]
+pythonpath = ["."]
 
 [tool.coverage.run]
 source = ["src"]

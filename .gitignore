@@ -18,3 +18,7 @@ htmlcov/
 
 # local claude settings
 .claude/settings.local.json
+
+# local library config and pre-write backups
+config.yaml
+backups/

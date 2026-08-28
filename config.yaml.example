@@ -1,0 +1,89 @@
+# rbsorter configuration
+#
+# Nothing is written unless you ask for it. Run `rbsorter` for a preview, then
+# `rbsorter --apply` once the preview looks right. Close Rekordbox before you
+# apply -- it caches playlists in memory and will overwrite changes on exit.
+
+database:
+  # REQUIRED on Linux/WSL: pyrekordbox can only autodetect on Windows and macOS.
+  # Find yours via the "masterDbDirectory" entry in rekordbox3.settings.
+  path: "/mnt/c/Users/YOU/AppData/Roaming/Pioneer/rekordbox/master.db"
+  # key: ""   # optional SQLCipher key; pyrekordbox resolves this itself normally
+
+options:
+  dry_run: true                    # preview by default; --apply overrides
+  backup: true                     # copy master.db aside before writing
+  backup_dir: "./backups"
+  require_rekordbox_closed: true   # refuse to write while Rekordbox is running
+
+
+# --- Sorting configurations -------------------------------------------------
+#
+# Each entry targets playlists by glob and lists the properties to sort on.
+#
+#   targets      REQUIRED. There is no implicit global sort -- to hit every
+#                playlist you must explicitly write "**".
+#                  "Vibe/*"    playlists directly inside Vibe
+#                  "Vibe/**"   everything under Vibe, at any depth
+#                  "**"        the entire library (explicit opt-in)
+#                Folders and smart playlists are always skipped.
+#
+#   sort_by      Ordered list of levels: the first is the primary sort.
+#
+#   group        Quantises a level so lower levels can break the ties. Without
+#                it, a BPM level ties so rarely that nothing below it applies.
+#                  exact                       compare raw values (default)
+#                  {type: divisor, size: 10}   numeric buckets (BPM 120-130...)
+#                    add `offset` to shift the band boundaries: size 10 with
+#                    offset 5 gives [75-85), [85-95), ... instead of [70-80).
+#                  {type: ranges, bounds: []}  explicit boundaries
+#                  year | month | day          date precision
+#                  key_number | key_mode       group keys by number, or maj/min
+#
+#   direction    asc (default) or desc, set per level.
+#   key_order    On the Key property: "camelot" (1A,1B,2A,2B... harmonic
+#                neighbours) or "by_mode" (all minor, then all major).
+#                Camelot, Open Key, and classical names (Am, F#m, Db) are all
+#                understood and normalised, so a mixed library sorts correctly.
+#   missing      Where tracks with no value go: "last" (default) or "first".
+
+sorts:
+  # Warm-up sets: slow to fast in 10-BPM bands, harmonically mixed within each.
+  - name: "Vibe playlists by tempo band, then key"
+    enabled: true
+    targets:
+      - "Vibe/**"
+    exclude:
+      - "Vibe/Late Night"
+    missing: last
+    sort_by:
+      - property: BPM
+        group: {type: divisor, size: 10}
+        direction: asc
+      - property: Key
+        key_order: camelot
+      - property: Rating
+        direction: desc
+
+  # Named tempo ranges rather than uniform buckets.
+  - name: "Bass playlists by tempo range, newest first"
+    enabled: false
+    targets: ["Bass/**"]
+    sort_by:
+      - property: BPM
+        group: {type: ranges, bounds: [100, 128, 145, 165]}
+      - property: DateAdded
+        group: {type: month}
+        direction: desc
+      - property: Artist
+
+  # Group by the month a track was added, then alphabetically inside a month.
+  - name: "Newish by month added"
+    enabled: false
+    targets: ["Newish"]
+    sort_by:
+      - property: DateAdded
+        group: {type: month}
+        direction: desc
+      - property: Artist
+      - property: Title
