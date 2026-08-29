@@ -95,3 +95,13 @@ def test_divisor_offset_matches_documented_example() -> None:
     assert g.describe(85) == "85-95"
     assert g.apply(75) == g.apply(84.9) != g.apply(85)
     assert g.describe(74.9) == "65-75"
+
+
+def test_missing_renders_as_a_dash_not_the_word_none() -> None:
+    """Every grouping must label a blank consistently, so verbose output cannot
+    show "None" and be mistaken for a real value."""
+    assert Exact().describe(None) == "-"
+    assert Divisor(10).describe(None) == "-"
+    assert Ranges((90,)).describe(None) == "-"
+    assert DatePart("month").describe(None) == "-"
+    assert KeyGrouping("number").describe(None) == "-"

@@ -25,8 +25,13 @@ class Grouping:
         raise NotImplementedError
 
     def describe(self, value: Any) -> str:
-        """Human-readable label for the bucket *value* falls into."""
-        return str(self.apply(value))
+        """Human-readable label for the bucket *value* falls into.
+
+        Missing values render as "-" so a blank is never confused with a real
+        value spelled "None".
+        """
+        grouped = self.apply(value)
+        return "-" if grouped is None else str(grouped)
 
 
 @dataclass(frozen=True)
