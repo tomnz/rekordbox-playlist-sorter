@@ -18,6 +18,7 @@ from rekordbox_playlist_sorter.library import (
     backup_database,
     open_database,
     plan_sorts,
+    quieten_pyrekordbox,
     rekordbox_processes,
 )
 from rekordbox_playlist_sorter.playlists import build_tree
@@ -186,6 +187,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         level=logging.DEBUG if args.verbose else logging.INFO,
         format="%(levelname)s: %(message)s",
     )
+    quieten_pyrekordbox()
 
     if args.list_properties:
         fields = all_fields()

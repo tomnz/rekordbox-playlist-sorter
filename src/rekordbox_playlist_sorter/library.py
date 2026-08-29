@@ -27,6 +27,25 @@ log = logging.getLogger("rekordbox_playlist_sorter")
 REKORDBOX_PROCESSES = ("rekordbox.exe", "rekordboxAgent.exe", "rekordbox")
 
 
+class _SuppressUnsupportedOS(logging.Filter):
+    """Drop pyrekordbox's "OS ... not supported!" warning.
+
+    It fires every time pyrekordbox tries to autodetect a Rekordbox install,
+    which it cannot do on Linux -- several times per run, and twice per
+    occurrence once our own root handler is attached. We require an explicit
+    ``database.path`` there and say so in a clear error if it is missing, so the
+    warning only reports a condition already handled.
+    """
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        return "not supported" not in record.getMessage()
+
+
+def quieten_pyrekordbox() -> None:
+    """Install the filter on pyrekordbox's config logger."""
+    logging.getLogger("pyrekordbox.config").addFilter(_SuppressUnsupportedOS())
+
+
 class LibraryError(Exception):
     """Raised when the library cannot be opened or is unsafe to write to."""
 
