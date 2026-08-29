@@ -190,6 +190,10 @@ def test_shipped_example_config_is_valid() -> None:
     assert [s.enabled for s in config.sorts[1:]] == [False, False]
 
 
+@pytest.mark.skipif(
+    not Path("config.yaml").exists(),
+    reason="config.yaml is gitignored: it holds a local database path and is absent in CI",
+)
 def test_shipped_working_config_is_valid() -> None:
     config = parse(yaml.safe_load(Path("config.yaml").read_text()))
     assert config.database.path is not None
