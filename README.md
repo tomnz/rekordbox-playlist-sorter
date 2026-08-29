@@ -117,8 +117,29 @@ uv run rekordbox-playlist-sorter --apply             # commit (close Rekordbox f
 | `--analyze` | Report which levels actually decide the order, then exit |
 | `-v`, `--verbose` | Show per-track detail |
 
-Exit codes: `0` success, `2` config/database error, `3` refused because
-Rekordbox is running, `130` interrupted.
+Exit codes: `0` success, `2` config error, `3` the database could not be used
+(Rekordbox is running, the file is locked, or it is unreadable), `130`
+interrupted.
+
+### "cannot read the Rekordbox database"
+
+Rekordbox holds a lock on `master.db` while it runs, so even a preview can fail
+to read it. Under WSL this surfaces as `disk I/O error` rather than the
+`database is locked` you would see natively — same cause, different wording.
+
+Close Rekordbox, or preview against a copy:
+
+```bash
+cp "/mnt/c/.../master.db" /tmp/master.db
+uv run rekordbox-playlist-sorter --db /tmp/master.db
+```
+
+A copy previews correctly, but anything written to it never reaches Rekordbox.
+
+The same message appears if the file is truncated or corrupt — most likely a
+sync client that has not finished writing it. In that case let the sync settle
+and compare the file size against the backups next to it; do not copy it, as
+that only duplicates the damage.
 
 ## Tuning a config with `--analyze`
 

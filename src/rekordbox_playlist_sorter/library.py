@@ -13,9 +13,11 @@ import logging
 import shutil
 import subprocess
 from datetime import datetime
+from functools import lru_cache
 from pathlib import Path
 
 from pyrekordbox import Rekordbox6Database
+from sqlalchemy.exc import DatabaseError
 
 from rekordbox_playlist_sorter.config import Config
 from rekordbox_playlist_sorter.playlists import PlaylistNode, build_tree, select
@@ -50,6 +52,33 @@ class LibraryError(Exception):
     """Raised when the library cannot be opened or is unsafe to write to."""
 
 
+class DatabaseUnavailableError(LibraryError):
+    """Raised when the database exists but cannot be read.
+
+    Kept distinct from a configuration error so the CLI can exit with its own
+    status: the config may be perfectly good and the file merely locked.
+    """
+
+
+#: Error fragments meaning "someone else has the file", not "the file is bad".
+_LOCK_HINTS = ("locked", "disk i/o error", "busy", "unable to open database file")
+#: Fragments meaning the bytes themselves are wrong.
+_CORRUPT_HINTS = ("malformed", "not a database", "file is encrypted", "short read")
+
+
+def is_wsl() -> bool:
+    """Whether we are running under WSL.
+
+    Worth knowing because the failure mode differs: a Windows process holding
+    the database surfaces over /mnt as "disk I/O error" rather than the clean
+    "database is locked" you would get natively.
+    """
+    try:
+        return "microsoft" in Path("/proc/version").read_text().lower()
+    except OSError:
+        return False
+
+
 def parse_tasklist(output: str) -> list[str]:
     """Extract Rekordbox process names from ``tasklist.exe /FO CSV /NH`` output.
 
@@ -66,7 +95,8 @@ def parse_tasklist(output: str) -> list[str]:
     return names
 
 
-def rekordbox_processes() -> list[str]:
+@lru_cache(maxsize=1)
+def rekordbox_processes() -> tuple[str, ...]:
     """Return running Rekordbox process names, best-effort.
 
     Under WSL the app runs on the Windows side, so we ask Windows via
@@ -98,7 +128,7 @@ def rekordbox_processes() -> list[str]:
     except (OSError, subprocess.SubprocessError, csv.Error):
         log.debug("tasklist.exe unavailable (not WSL/Windows?)")
 
-    return sorted(set(found))
+    return tuple(sorted(set(found)))
 
 
 def backup_database(db_path: Path, backup_dir: Path) -> Path:
@@ -131,9 +161,69 @@ def open_database(config: Config) -> Rekordbox6Database:
     if not path.is_file():
         raise LibraryError(f"database not found: {path}")
     try:
-        return Rekordbox6Database(path, key=config.database.key or "")
+        db = Rekordbox6Database(path, key=config.database.key or "")
+    except DatabaseError as exc:
+        raise describe_unavailable(path, exc) from exc
     except Exception as exc:
         raise LibraryError(f"could not open {path}: {exc}") from exc
+
+    # SQLite opens lazily, so the constructor succeeds even when the file is
+    # locked. Force one real read here so the failure is reported with context
+    # instead of surfacing as a raw traceback from deep inside a query.
+    try:
+        db.get_playlist().first()
+    except DatabaseError as exc:
+        db.close()
+        raise describe_unavailable(path, exc) from exc
+    return db
+
+
+def describe_unavailable(path: Path | None, exc: Exception) -> DatabaseUnavailableError:
+    """Explain an unreadable database in terms of its likely cause."""
+    detail = str(getattr(exc, "orig", exc))
+    lowered = detail.lower()
+    corrupt = any(hint in lowered for hint in _CORRUPT_HINTS)
+    locked = any(hint in lowered for hint in _LOCK_HINTS)
+    running = rekordbox_processes()
+
+    lines = [f"cannot read the Rekordbox database at {path}"]
+
+    if corrupt:
+        lines.append(
+            "The file is not readable as a Rekordbox database. It may be truncated or "
+            "corrupt, only partly synced, or not a master.db at all."
+        )
+        lines.append(
+            "If it lives in Dropbox/iCloud/OneDrive, let the sync finish, then compare "
+            "its size against the backups alongside it."
+        )
+    elif running:
+        lines.append(f"Rekordbox is running ({', '.join(running)}) and holds a lock on the file.")
+        lines.append("Close Rekordbox completely, then run again.")
+    elif locked:
+        lines.append(
+            "Something is holding the file open. Rekordbox may be running on this machine, "
+            "or on another machine syncing this folder."
+        )
+    else:
+        lines.append("The database could not be read.")
+
+    if locked and is_wsl():
+        lines.append(
+            "Running under WSL: a lock held by a Windows process surfaces as "
+            "'disk I/O error' rather than 'database is locked'."
+        )
+
+    if not corrupt:
+        lines.append(
+            "To preview without closing Rekordbox, work from a copy:\n"
+            f"    cp '{path}' /tmp/master.db\n"
+            "    rekordbox-playlist-sorter --db /tmp/master.db\n"
+            "  (a copy previews fine, but changes written to it never reach Rekordbox)"
+        )
+
+    lines.append(f"underlying error: {detail}")
+    return DatabaseUnavailableError("\n  ".join(lines))
 
 
 def plan_sorts(db: Rekordbox6Database, config: Config) -> list[tuple[str, list[PlaylistPlan]]]:

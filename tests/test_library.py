@@ -6,13 +6,16 @@ from typing import Any
 
 import pytest
 
+from rekordbox_playlist_sorter import library
 from rekordbox_playlist_sorter.config import Config, DatabaseConfig, Options, SortConfig, SortLevel
 from rekordbox_playlist_sorter.fields import get_field
 from rekordbox_playlist_sorter.grouping import Divisor, Exact
 from rekordbox_playlist_sorter.library import (
+    DatabaseUnavailableError,
     LibraryError,
     apply_plan,
     backup_database,
+    describe_unavailable,
     open_database,
     parse_tasklist,
     plan_sorts,
@@ -164,3 +167,62 @@ def test_unsupported_os_warning_is_suppressed(caplog: pytest.LogCaptureFixture) 
         logger.warning("something else worth hearing")
     assert "not supported" not in caplog.text
     assert "something else worth hearing" in caplog.text
+
+
+class _FakeDbError(Exception):
+    """Stands in for sqlalchemy's DatabaseError, which wraps the driver error."""
+
+    def __init__(self, orig: str) -> None:
+        super().__init__(orig)
+        self.orig = orig
+
+
+def _describe(message: str, running: tuple[str, ...], monkeypatch: pytest.MonkeyPatch) -> str:
+    monkeypatch.setattr(library, "rekordbox_processes", lambda: running)
+    return str(describe_unavailable(Path("/tmp/master.db"), _FakeDbError(message)))
+
+
+def test_lock_message_names_rekordbox_when_it_is_running(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The WSL symptom of a Windows-held lock is 'disk I/O error', not 'locked'."""
+    text = _describe("disk I/O error", ("rekordbox.exe",), monkeypatch)
+    assert "Rekordbox is running (rekordbox.exe)" in text
+    assert "Close Rekordbox" in text
+    assert "disk I/O error" in text
+
+
+def test_lock_message_without_a_detected_process(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Detection fails on a host with no tasklist, so the advice must still land."""
+    text = _describe("database is locked", (), monkeypatch)
+    assert "Something is holding the file open" in text
+    assert "another machine syncing this folder" in text
+
+
+def test_corruption_is_not_blamed_on_rekordbox(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A truncated file is a different problem, even if Rekordbox happens to run."""
+    text = _describe("database disk image is malformed", ("rekordbox.exe",), monkeypatch)
+    assert "truncated or corrupt" in text
+    assert "Close Rekordbox" not in text
+    # Copying a corrupt file would just reproduce the corruption.
+    assert "work from a copy" not in text
+
+
+def test_corruption_mentions_sync_services(monkeypatch: pytest.MonkeyPatch) -> None:
+    text = _describe("file is not a database", (), monkeypatch)
+    assert "Dropbox" in text
+
+
+def test_wsl_note_only_appears_for_locks(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(library, "is_wsl", lambda: True)
+    assert "Running under WSL" in _describe("disk I/O error", (), monkeypatch)
+    assert "Running under WSL" not in _describe("malformed", (), monkeypatch)
+
+
+def test_copy_workaround_is_offered_for_locks(monkeypatch: pytest.MonkeyPatch) -> None:
+    text = _describe("disk I/O error", ("rekordbox.exe",), monkeypatch)
+    assert "--db /tmp/master.db" in text
+    assert "never reach Rekordbox" in text
+
+
+def test_unavailable_is_a_library_error() -> None:
+    """The CLI catches LibraryError broadly; this must not slip past it."""
+    assert issubclass(DatabaseUnavailableError, LibraryError)

@@ -8,14 +8,18 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
+from sqlalchemy.exc import DatabaseError
+
 from rekordbox_playlist_sorter import __version__
 from rekordbox_playlist_sorter.analyze import analyse, format_analysis
 from rekordbox_playlist_sorter.config import Config, ConfigError, load
 from rekordbox_playlist_sorter.fields import all_fields
 from rekordbox_playlist_sorter.library import (
+    DatabaseUnavailableError,
     LibraryError,
     apply_plan,
     backup_database,
+    describe_unavailable,
     open_database,
     plan_sorts,
     quieten_pyrekordbox,
@@ -110,8 +114,21 @@ def run(args: argparse.Namespace) -> int:
             config.sorts,
         )
 
+    # Reading while Rekordbox is open is not always fatal -- natively it may
+    # succeed but return a half-written picture, and Rekordbox would overwrite
+    # anything we changed when it exits. Warn on every run; only writes refuse.
+    if running := rekordbox_processes():
+        log.warning(
+            "Rekordbox is running (%s). Close it before applying changes; "
+            "results read while it is open may be out of date.",
+            ", ".join(running),
+        )
+
     try:
         db = open_database(config)
+    except DatabaseUnavailableError as exc:
+        log.error("%s", exc)
+        return 3
     except LibraryError as exc:
         log.error("%s", exc)
         return 2
@@ -130,12 +147,7 @@ def run(args: argparse.Namespace) -> int:
 
         writing = _resolve_write_mode(args, config)
 
-        if (
-            writing
-            and config.options.require_rekordbox_closed
-            and not args.force
-            and (running := rekordbox_processes())
-        ):
+        if writing and config.options.require_rekordbox_closed and not args.force and running:
             log.error(
                 "Rekordbox is running (%s). Close it before writing, or pass --force "
                 "to override. Rekordbox caches playlists in memory and will overwrite "
@@ -177,6 +189,11 @@ def run(args: argparse.Namespace) -> int:
         db.commit()
         print(f"\nApplied {applied} track move(s).")
         return 0
+    except DatabaseError as exc:
+        # Rekordbox can be launched after we opened the file, so the lock can
+        # appear part-way through. Nothing is committed on this path.
+        log.error("%s", describe_unavailable(config.database.path, exc))
+        return 3
     finally:
         db.close()
 
