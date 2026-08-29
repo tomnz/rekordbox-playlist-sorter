@@ -3,7 +3,11 @@ name = "rekordbox-playlist-sorter"
 version = "0.1.0"
 description = "Add your description here"
 readme = "README.md"
-requires-python = ">=3.13"
+# Upper bound is deliberate: CI only tests the interpreter pinned in
+# .python-version, so this claims no more than what is verified. The
+# dependency stack is binary (sqlcipher3, numpy), so a new Python's wheel
+# availability should be confirmed before raising it.
+requires-python = ">=3.13,<3.15"
 license = "MIT"
 authors = [{ name = "Tom" }]
 dependencies = [

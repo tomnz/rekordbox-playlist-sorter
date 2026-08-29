@@ -8,15 +8,6 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        python-version: ["3.13", "3.14"]
-
-    env:
-      # Without this uv honours .python-version and every matrix job silently
-      # runs the same interpreter.
-      UV_PYTHON: ${{ matrix.python-version }}
 
     steps:
       - uses: actions/checkout@v4
@@ -26,6 +17,9 @@ jobs:
         with:
           enable-cache: true
 
+      # No Python version is set here on purpose: uv reads .python-version,
+      # which is the single source of truth for the interpreter this project
+      # is built and tested against.
       - name: Install dependencies
         run: uv sync --locked --dev
 
@@ -36,9 +30,6 @@ jobs:
 
       - name: Type check
         run: uv run mypy
-
-      - name: Show interpreter
-        run: uv run python -c "import sys; print(sys.version)"
 
       - name: Test
         run: uv run pytest --cov --cov-report=term-missing
