@@ -1,5 +1,8 @@
 # rekordbox-playlist-sorter
 
+[![CI](https://github.com/tomnz/rekordbox-playlist-sorter/actions/workflows/ci.yml/badge.svg)](https://github.com/tomnz/rekordbox-playlist-sorter/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
 Automated Rekordbox playlist sorting. Define multi-parameter sort configurations
 in YAML, target playlists by glob, preview the result, then apply it.
 
