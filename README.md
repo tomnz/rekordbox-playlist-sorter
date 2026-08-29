@@ -114,10 +114,52 @@ uv run rekordbox-playlist-sorter --apply             # commit (close Rekordbox f
 | `--dry-run` | Force a preview even if the config allows writing |
 | `--no-backup` | Skip the pre-write backup (not recommended) |
 | `--force` | Write even if Rekordbox is running (dangerous) |
+| `--analyze` | Report which levels actually decide the order, then exit |
 | `-v`, `--verbose` | Show per-track detail |
 
 Exit codes: `0` success, `2` config/database error, `3` refused because
 Rekordbox is running, `130` interrupted.
+
+## Tuning a config with `--analyze`
+
+A multi-level sort is hard to reason about: a level below a near-unique
+property never runs, and a level whose property is mostly blank does less than
+it looks like it does. `--analyze` measures both against your actual library,
+without writing anything.
+
+```
+uv run rekordbox-playlist-sorter --analyze
+```
+
+```
+  Which level decides the order:
+    1. BPM        ranges       120   4.6%  #
+    2. Key        exact        807  31.1%  #######
+    3. Color      exact        565  21.8%  #####
+       undecided               248   9.6%  ##
+
+  Tracks with no value for a level:
+    Color         858 / 2615  32.8%
+
+  Group sizes:
+    BPM (ranges, 10 groups)
+      118-128:1285  128-135:426  135-145:232  ...
+```
+
+Read it as three questions:
+
+- **Is a level pulling its weight?** A level near 0% is being starved by the
+  levels above it — either it is redundant, or the level above needs a `group`.
+- **Does it have data to work with?** A property blank on a third of your
+  tracks only orders the other two thirds; the rest land wherever `missing`
+  says.
+- **Are the groups the size you meant?** Group sizes come from your real
+  distribution, so `ranges` bounds can be chosen from what is actually there.
+
+A high `undecided` figure means those pairs keep whatever order the playlist
+already had. That is stable and minimises movement, but it also means the
+result is not reproducible from an arbitrary starting order — add a final
+level such as `Artist` or `DateAdded` if you want the sort fully determined.
 
 ## Configuring a sort
 

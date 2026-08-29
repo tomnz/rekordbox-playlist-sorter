@@ -9,6 +9,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from rekordbox_playlist_sorter import __version__
+from rekordbox_playlist_sorter.analyze import analyse, format_analysis
 from rekordbox_playlist_sorter.config import Config, ConfigError, load
 from rekordbox_playlist_sorter.fields import all_fields
 from rekordbox_playlist_sorter.library import (
@@ -19,6 +20,7 @@ from rekordbox_playlist_sorter.library import (
     plan_sorts,
     rekordbox_processes,
 )
+from rekordbox_playlist_sorter.playlists import build_tree
 from rekordbox_playlist_sorter.sorter import PlaylistPlan
 
 log = logging.getLogger("rekordbox_playlist_sorter")
@@ -53,6 +55,13 @@ def build_parser() -> argparse.ArgumentParser:
         "--force",
         action="store_true",
         help="write even if Rekordbox appears to be running (dangerous)",
+    )
+    parser.add_argument(
+        "--analyze",
+        "--analyse",
+        dest="analyze",
+        action="store_true",
+        help="report which sort levels actually decide the order, and exit",
     )
     parser.add_argument(
         "--list-playlists", action="store_true", help="print every playlist path and exit"
@@ -108,11 +117,14 @@ def run(args: argparse.Namespace) -> int:
 
     try:
         if args.list_playlists:
-            from rekordbox_playlist_sorter.playlists import build_tree
-
             for node in sorted(build_tree(db.get_playlist().all()), key=lambda n: n.path.lower()):
                 kind = "folder" if node.is_folder else ("smart" if node.is_smart else "playlist")
                 print(f"  {kind:<9} {node.path}")
+            return 0
+
+        if args.analyze:
+            for analysis in analyse(db, config, build_tree(db.get_playlist().all())):
+                print(format_analysis(analysis))
             return 0
 
         writing = _resolve_write_mode(args, config)
