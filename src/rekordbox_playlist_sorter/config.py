@@ -12,8 +12,15 @@ from typing import Any
 
 import yaml
 
-from rbsorter.fields import Field, get_field
-from rbsorter.grouping import DatePart, Divisor, Exact, Grouping, KeyGrouping, Ranges
+from rekordbox_playlist_sorter.fields import Field, get_field
+from rekordbox_playlist_sorter.grouping import (
+    DatePart,
+    Divisor,
+    Exact,
+    Grouping,
+    KeyGrouping,
+    Ranges,
+)
 
 VALID_DIRECTIONS = ("asc", "desc")
 VALID_MISSING = ("first", "last")

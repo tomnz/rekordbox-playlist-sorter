@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from rbsorter.playlists import build_tree, matches, select
+from rekordbox_playlist_sorter.playlists import build_tree, matches, select
 from tests.conftest import make_playlist_row
 
 ROWS = [

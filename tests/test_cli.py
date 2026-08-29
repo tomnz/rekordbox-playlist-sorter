@@ -5,7 +5,7 @@ from typing import Any
 
 import pytest
 
-from rbsorter import cli
+from rekordbox_playlist_sorter import cli
 from tests.conftest import FakeDatabase, make_content, make_playlist_row, make_song
 
 ROWS = [

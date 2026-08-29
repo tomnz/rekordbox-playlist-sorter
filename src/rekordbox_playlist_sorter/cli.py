@@ -1,4 +1,4 @@
-"""Command line entry point for rbsorter."""
+"""Command line entry point for rekordbox_playlist_sorter."""
 
 from __future__ import annotations
 
@@ -8,10 +8,10 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
-from rbsorter import __version__
-from rbsorter.config import Config, ConfigError, load
-from rbsorter.fields import FIELDS
-from rbsorter.library import (
+from rekordbox_playlist_sorter import __version__
+from rekordbox_playlist_sorter.config import Config, ConfigError, load
+from rekordbox_playlist_sorter.fields import all_fields
+from rekordbox_playlist_sorter.library import (
     LibraryError,
     apply_plan,
     backup_database,
@@ -19,14 +19,14 @@ from rbsorter.library import (
     plan_sorts,
     rekordbox_processes,
 )
-from rbsorter.sorter import PlaylistPlan
+from rekordbox_playlist_sorter.sorter import PlaylistPlan
 
-log = logging.getLogger("rbsorter")
+log = logging.getLogger("rekordbox_playlist_sorter")
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="rbsorter",
+        prog="rekordbox-playlist-sorter",
         description="Sort Rekordbox playlists according to a YAML configuration.",
         epilog="By default nothing is written: pass --apply to commit changes.",
     )
@@ -108,7 +108,7 @@ def run(args: argparse.Namespace) -> int:
 
     try:
         if args.list_playlists:
-            from rbsorter.playlists import build_tree
+            from rekordbox_playlist_sorter.playlists import build_tree
 
             for node in sorted(build_tree(db.get_playlist().all()), key=lambda n: n.path.lower()):
                 kind = "folder" if node.is_folder else ("smart" if node.is_smart else "playlist")
@@ -176,9 +176,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
 
     if args.list_properties:
-        width = max(len(f.name) for f in FIELDS.values())
-        for field in sorted(FIELDS.values(), key=lambda f: f.name):
-            print(f"  {field.name:<{width}}  ({field.kind}) {field.description}")
+        fields = all_fields()
+        width = max(len(f.name) for f in fields)
+        print(f"  {'PROPERTY':<{width}}  {'TYPE':<7}  DESCRIPTION")
+        for field in fields:
+            print(f"  {field.name:<{width}}  {field.kind:<7}  {field.description}")
+            if field.aliases:
+                print(f"  {'':<{width}}  {'':<7}  also accepted: {', '.join(field.aliases)}")
+        print("\n  Names ignore case, spaces, underscores and hyphens:")
+        print('  "Date Added", "date_added" and "dateadded" are the same property.')
         return 0
 
     try:

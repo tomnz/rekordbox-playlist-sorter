@@ -1,4 +1,4 @@
-# rbsorter
+# rekordbox-playlist-sorter
 
 Automated Rekordbox playlist sorting. Define multi-parameter sort configurations
 in YAML, target playlists by glob, preview the result, then apply it.
@@ -20,7 +20,7 @@ convenience, not a safety net you should rely on.
 1. **Close Rekordbox before applying.** Rekordbox holds the SQLite database open
    and caches playlist contents in memory. If it is running when you write, it
    will overwrite your changes on exit at best, and interleave writes with yours
-   at worst. `rbsorter` refuses to write while it detects Rekordbox running;
+   at worst. `rekordbox-playlist-sorter` refuses to write while it detects Rekordbox running;
    `--force` overrides this and you should not need it.
 
 2. **Dropbox / iCloud / OneDrive is the real hazard.** If your library lives in
@@ -29,7 +29,7 @@ convenience, not a safety net you should rely on.
    corrupt the database. **Pause syncing before applying**, and re-enable it once
    Rekordbox has reopened the library cleanly.
 
-3. **Preview first.** `rbsorter` runs a dry run by default and writes nothing.
+3. **Preview first.** `rekordbox-playlist-sorter` runs a dry run by default and writes nothing.
    Use `-v` to see the exact resulting order before committing.
 
 4. **Verify in Rekordbox, on one playlist.** Point `targets` at a single
@@ -90,17 +90,17 @@ easiest way to try a config against a **copy** of your library:
 
 ```bash
 cp "/mnt/c/.../master.db" /tmp/master-copy.db
-uv run rbsorter --db /tmp/master-copy.db -v
+uv run rekordbox-playlist-sorter --db /tmp/master-copy.db -v
 ```
 
 ## Usage
 
 ```bash
-uv run rbsorter                     # dry run against config.yaml
-uv run rbsorter -v                  # dry run, showing every track's new position
-uv run rbsorter --list-playlists    # every playlist path, for writing globs
-uv run rbsorter --list-properties   # every sortable property
-uv run rbsorter --apply             # commit (close Rekordbox first)
+uv run rekordbox-playlist-sorter                     # dry run against config.yaml
+uv run rekordbox-playlist-sorter -v                  # dry run, showing every track's new position
+uv run rekordbox-playlist-sorter --list-playlists    # every playlist path, for writing globs
+uv run rekordbox-playlist-sorter --list-properties   # every sortable property
+uv run rekordbox-playlist-sorter --apply             # commit (close Rekordbox first)
 ```
 
 | Flag | Effect |
@@ -148,19 +148,93 @@ different parts of your tree. Set `enabled: false` to keep one without running i
 Matching is case-insensitive. `exclude` uses the same syntax and wins over
 `targets`.
 
+## Sortable properties
+
+`uv run rekordbox-playlist-sorter --list-properties` prints this list from the running build.
+
+Names ignore case, spaces, underscores and hyphens, so `DateAdded`,
+`Date Added` and `date_added` all resolve to the same property. Aliases exist
+for Rekordbox's own column names and for the obvious alternatives.
+
+Type determines which groupings apply: `divisor` and `ranges` need a `number`,
+`year`/`month`/`day` need a `date`, and `key_number`/`key_mode` need `Key`.
+
+### Mix-critical
+
+| Property | Type | Also accepted | Notes |
+| --- | --- | --- | --- |
+| `BPM` | number | `Tempo` | Tempo in BPM. |
+| `Key` | key | `Tone` | Musical key. Camelot, Open Key and classical notation are all normalised. |
+| `Rating` | number | `Stars` | Star rating 1-5. Unrated tracks count as missing. |
+| `Color` | text | `Colour`, `ColorLabel` | Colour label, ordered as Rekordbox orders it. |
+| `Comments` | text | `Comment`, `Commnt`, `MyTagComment` | Comment field. |
+
+### Text
+
+| Property | Type | Also accepted | Notes |
+| --- | --- | --- | --- |
+| `Title` | text | `Name`, `TrackName`, `TrackTitle`, `SongTitle` | Track title. |
+| `Artist` | text | — | Artist name. |
+| `Album` | text | `AlbumTitle` | Album name. |
+| `Genre` | text | — | Genre name. |
+| `Label` | text | `RecordLabel` | Record label. |
+| `Remixer` | text | — | Remixer name. |
+| `Composer` | text | — | Composer name. |
+| `OriginalArtist` | text | `OrgArtist` | Original artist, when tagged. |
+| `Lyricist` | text | — | Lyricist, when tagged. |
+| `Subtitle` | text | `Mix`, `MixName` | Subtitle, e.g. 'Original Mix' or 'Extended Mix'. |
+| `ISRC` | text | — | ISRC recording identifier, when tagged. |
+
+### Dates
+
+| Property | Type | Also accepted | Notes |
+| --- | --- | --- | --- |
+| `DateAdded` | date | `StockDate`, `Added` | Date the track was added to the library. Matches the Rekordbox column. |
+| `DateCreated` | date | `FileDate` | Creation date of the file on disk. |
+| `DateAddedExact` | date | `CreatedAt` | Database row insert time. On a migrated library this is a bulk-import timestamp, so it is near-unique and rarely what you want. |
+| `ReleaseDate` | date | — | Release date, when tagged. |
+| `Year` | number | `ReleaseYear` | Release year. |
+
+### Numbers and file info
+
+| Property | Type | Also accepted | Notes |
+| --- | --- | --- | --- |
+| `Time` | number | `Duration`, `Length`, `TrackTime` | Track length in seconds. |
+| `PlayCount` | number | `DJPlayCount`, `Plays` | Times played in Rekordbox. Never-played counts as 0. |
+| `TrackNumber` | number | `TrackNo`, `Track` | Track number within its album. |
+| `DiscNumber` | number | `DiscNo`, `Disc` | Disc number within its album. |
+| `BitRate` | number | — | Bitrate in kbps. |
+| `BitDepth` | number | — | Bit depth in bits. |
+| `SampleRate` | number | — | Sample rate in Hz. |
+| `FileSize` | number | `Size` | File size in bytes. |
+| `FileType` | text | `Format`, `Kind` | File format, e.g. mp3, wav, flac. |
+| `FileName` | text | — | File name on disk. |
+| `FilePath` | text | `FolderPath`, `Location`, `Path` | Full path to the file on disk. |
+
 ### Grouping: why you need it
 
-`sort_by` is applied in order — but a level only has an effect where the levels
-above it *tie*. Sorting on BPM then Key does nothing for Key, because no two
-tracks share a BPM of exactly 124.03.
+`sort_by` is applied in order, and **a level only has an effect where the levels
+above it tie.** How often that happens depends entirely on the property:
 
-`group` fixes this by quantising a level so ties happen on purpose:
+- Sort by `Title` first and nothing below it will ever run — titles are close to
+  unique, so there is never a tie to break.
+- Sort by `BPM` first and lower levels *do* get a say, because exact BPM
+  collisions are common (whole-number tempos like 124 or 140 are everywhere).
+  But they only apply between tracks at the *identical* tempo: 124.0 and 124.5
+  are still ordered by BPM alone, and `Key` never gets to compare them.
+
+`group` lets you decide where ties happen instead of leaving it to the data. It
+quantises a level so that a whole *range* of values compares equal:
 
 ```yaml
   - property: BPM
-    group: {type: divisor, size: 10}   # 120.4 and 128.9 now tie
-  - property: Key                      # ...so Key decides between them
+    group: {type: divisor, size: 10}   # everything in 120-130 now ties
+  - property: Key                      # ...so Key orders the entire band
 ```
+
+Without the `group`, that config sorts strictly by tempo and only breaks exact
+ties by key. With it, you get tempo *bands* that are internally mixed by key —
+usually what you actually want.
 
 **Grouping never creates playlists.** It only changes what a level compares on;
 the playlist stays a single flat list.

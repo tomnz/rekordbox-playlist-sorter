@@ -1,4 +1,4 @@
-"""rbsorter."""
+"""rekordbox_playlist_sorter."""
 
 __all__ = ["__version__"]
 

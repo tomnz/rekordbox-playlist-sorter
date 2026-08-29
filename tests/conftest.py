@@ -65,7 +65,7 @@ def date() -> type[dt.date]:
 
 
 class FakeDatabase:
-    """A stand-in for Rekordbox6Database covering only what rbsorter calls."""
+    """A stand-in for Rekordbox6Database covering only what rekordbox_playlist_sorter calls."""
 
     def __init__(self, playlists: list[Any], songs: dict[str, list[Any]]) -> None:
         self._playlists = playlists

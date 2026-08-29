@@ -4,8 +4,8 @@ import datetime as dt
 
 import pytest
 
-from rbsorter.grouping import DatePart, Divisor, Exact, KeyGrouping, Ranges
-from rbsorter.keys import parse_key
+from rekordbox_playlist_sorter.grouping import DatePart, Divisor, Exact, KeyGrouping, Ranges
+from rekordbox_playlist_sorter.keys import parse_key
 
 
 def test_exact_passes_value_through() -> None:

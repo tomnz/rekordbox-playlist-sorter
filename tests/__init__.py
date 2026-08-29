@@ -1,1 +1,1 @@
-"""Test suite for rbsorter."""
+"""Test suite for rekordbox_playlist_sorter."""

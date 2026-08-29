@@ -686,7 +686,7 @@ wheels = [
 ]
 
 [[package]]
-name = "rbsorter"
+name = "rekordbox-playlist-sorter"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [

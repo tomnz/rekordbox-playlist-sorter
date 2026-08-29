@@ -17,11 +17,11 @@ from pathlib import Path
 
 from pyrekordbox import Rekordbox6Database
 
-from rbsorter.config import Config
-from rbsorter.playlists import PlaylistNode, build_tree, select
-from rbsorter.sorter import PlaylistPlan, build_entries, sort_entries
+from rekordbox_playlist_sorter.config import Config
+from rekordbox_playlist_sorter.playlists import PlaylistNode, build_tree, select
+from rekordbox_playlist_sorter.sorter import PlaylistPlan, build_entries, sort_entries
 
-log = logging.getLogger("rbsorter")
+log = logging.getLogger("rekordbox_playlist_sorter")
 
 #: Process names that hold a lock on master.db.
 REKORDBOX_PROCESSES = ("rekordbox.exe", "rekordboxAgent.exe", "rekordbox")

@@ -1,5 +1,5 @@
 [project]
-name = "rbsorter"
+name = "rekordbox-playlist-sorter"
 version = "0.1.0"
 description = "Add your description here"
 readme = "README.md"
@@ -12,7 +12,10 @@ dependencies = [
 ]
 
 [project.scripts]
-rbsorter = "rbsorter.cli:main"
+rekordbox-playlist-sorter = "rekordbox_playlist_sorter.cli:main"
+# Short alias, purely for convenience -- delete this line if you want only
+# the full command.
+rbsorter = "rekordbox_playlist_sorter.cli:main"
 
 [build-system]
 requires = ["uv_build>=0.12.7,<0.13.0"]

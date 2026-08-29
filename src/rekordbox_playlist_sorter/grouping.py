@@ -15,7 +15,7 @@ import math
 from dataclasses import dataclass
 from typing import Any
 
-from rbsorter.keys import Camelot
+from rekordbox_playlist_sorter.keys import Camelot
 
 
 class Grouping:

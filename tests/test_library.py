@@ -5,10 +5,10 @@ from typing import Any
 
 import pytest
 
-from rbsorter.config import Config, DatabaseConfig, Options, SortConfig, SortLevel
-from rbsorter.fields import get_field
-from rbsorter.grouping import Divisor, Exact
-from rbsorter.library import (
+from rekordbox_playlist_sorter.config import Config, DatabaseConfig, Options, SortConfig, SortLevel
+from rekordbox_playlist_sorter.fields import get_field
+from rekordbox_playlist_sorter.grouping import Divisor, Exact
+from rekordbox_playlist_sorter.library import (
     LibraryError,
     apply_plan,
     backup_database,
@@ -16,7 +16,7 @@ from rbsorter.library import (
     parse_tasklist,
     plan_sorts,
 )
-from rbsorter.sorter import PlaylistPlan, build_entries, sort_entries
+from rekordbox_playlist_sorter.sorter import PlaylistPlan, build_entries, sort_entries
 from tests.conftest import FakeDatabase, make_content, make_playlist_row, make_song
 
 ROWS = [

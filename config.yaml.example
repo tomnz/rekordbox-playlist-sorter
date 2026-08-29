@@ -1,7 +1,7 @@
-# rbsorter configuration
+# rekordbox-playlist-sorter configuration
 #
-# Nothing is written unless you ask for it. Run `rbsorter` for a preview, then
-# `rbsorter --apply` once the preview looks right. Close Rekordbox before you
+# Nothing is written unless you ask for it. Run `rekordbox-playlist-sorter` for a preview, then
+# `rekordbox-playlist-sorter --apply` once the preview looks right. Close Rekordbox before you
 # apply -- it caches playlists in memory and will overwrite changes on exit.
 
 database:
@@ -30,8 +30,11 @@ options:
 #
 #   sort_by      Ordered list of levels: the first is the primary sort.
 #
-#   group        Quantises a level so lower levels can break the ties. Without
-#                it, a BPM level ties so rarely that nothing below it applies.
+#   group        Quantises a level so a whole RANGE of values compares equal,
+#                letting lower levels order within it. Without it, a BPM level
+#                only ties on identical tempos, so Key never compares 124.0
+#                against 124.5. Run `rekordbox-playlist-sorter --list-properties` for the full
+#                property list.
 #                  exact                       compare raw values (default)
 #                  {type: divisor, size: 10}   numeric buckets (BPM 120-130...)
 #                    add `offset` to shift the band boundaries: size 10 with

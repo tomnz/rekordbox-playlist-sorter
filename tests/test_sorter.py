@@ -1,12 +1,13 @@
 from __future__ import annotations
 
 import datetime as dt
+from types import SimpleNamespace
 from typing import Any
 
-from rbsorter.config import SortConfig, SortLevel
-from rbsorter.fields import get_field
-from rbsorter.grouping import DatePart, Divisor, Exact, Grouping, KeyGrouping
-from rbsorter.sorter import PlaylistPlan, build_entries, sort_entries
+from rekordbox_playlist_sorter.config import SortConfig, SortLevel
+from rekordbox_playlist_sorter.fields import get_field
+from rekordbox_playlist_sorter.grouping import DatePart, Divisor, Exact, Grouping, KeyGrouping
+from rekordbox_playlist_sorter.sorter import PlaylistPlan, build_entries, sort_entries
 from tests.conftest import make_content, make_song
 
 
@@ -201,3 +202,43 @@ def test_notation_does_not_affect_grouping() -> None:
     ]
     entries = build_entries(songs, _config([_level("Key", KeyGrouping("number"))]))
     assert {e.labels[0] for e in entries} == {"8"}
+
+
+def test_colour_sorts_in_rekordbox_order_not_alphabetically() -> None:
+    """Rekordbox orders colours Pink..Purple via DjmdColor.SortKey.
+
+    Sorting the names as text would give Aqua, Blue, Green, ... instead.
+    """
+    palette = [(1, "Pink"), (5, "Green"), (8, "Purple"), (2, "Red")]
+    songs = [
+        make_song(
+            make_content(id=f"c{i}", title=name, Color=SimpleNamespace(SortKey=key, Commnt=name)),
+            i,
+        )
+        for i, (key, name) in enumerate(palette, start=1)
+    ]
+    assert _titles(songs, _config([_level("Color")])) == ["Pink", "Red", "Green", "Purple"]
+
+
+def test_colour_label_reads_as_its_name() -> None:
+    song = make_song(make_content(id="c1", Color=SimpleNamespace(SortKey=5, Commnt="Green")), 1)
+    entries = build_entries([song], _config([_level("Color")]))
+    assert entries[0].labels == ("Green",)
+
+
+def test_unrated_tracks_are_missing_not_zero() -> None:
+    """Rating 0 means unrated, so it is placed by `missing`, not sorted as lowest."""
+    songs = [
+        make_song(make_content(id="a", title="unrated", rating=0), 1),
+        make_song(make_content(id="b", title="one-star", rating=1), 2),
+    ]
+    assert _titles(songs, _config([_level("Rating")])) == ["one-star", "unrated"]
+    assert _titles(songs, _config([_level("Rating")], missing="first")) == ["unrated", "one-star"]
+
+
+def test_file_type_maps_codes_to_extensions() -> None:
+    assert get_field("FileType").extract(make_content(FileType=1)) == "mp3"
+    assert get_field("FileType").extract(make_content(FileType=5)) == "flac"
+    assert get_field("FileType").extract(make_content(FileType=11)) == "wav"
+    assert get_field("FileType").extract(make_content(FileType=99)) == "type99"
+    assert get_field("FileType").extract(make_content(FileType=0)) is None

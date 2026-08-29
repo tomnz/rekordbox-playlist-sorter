@@ -5,8 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from rbsorter.config import SortConfig, SortLevel
-from rbsorter.keys import key_sort_value
+from rekordbox_playlist_sorter.config import SortConfig, SortLevel
+from rekordbox_playlist_sorter.keys import key_sort_value
 
 
 @dataclass(frozen=True)

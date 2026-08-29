@@ -6,8 +6,8 @@ from typing import Any
 import pytest
 import yaml
 
-from rbsorter.config import ConfigError, load, parse
-from rbsorter.grouping import DatePart, Divisor, Exact, KeyGrouping, Ranges
+from rekordbox_playlist_sorter.config import ConfigError, load, parse
+from rekordbox_playlist_sorter.grouping import DatePart, Divisor, Exact, KeyGrouping, Ranges
 
 MINIMAL = {
     "database": {"path": "/tmp/master.db"},
@@ -50,9 +50,16 @@ def test_single_target_string_is_accepted() -> None:
 
 
 def test_unknown_property_is_rejected() -> None:
-    data = {"sorts": [{"targets": ["**"], "sort_by": [{"property": "Tempo"}]}]}
+    data = {"sorts": [{"targets": ["**"], "sort_by": [{"property": "Loudness"}]}]}
     with pytest.raises(ConfigError, match="unknown property"):
         parse(data)
+
+
+def test_unknown_property_error_lists_the_valid_ones() -> None:
+    data = {"sorts": [{"targets": ["**"], "sort_by": [{"property": "Loudness"}]}]}
+    with pytest.raises(ConfigError, match="BPM") as excinfo:
+        parse(data)
+    assert "DateAdded" in str(excinfo.value)
 
 
 def test_unknown_option_is_rejected() -> None:
@@ -187,3 +194,46 @@ def test_shipped_working_config_is_valid() -> None:
     config = parse(yaml.safe_load(Path("config.yaml").read_text()))
     assert config.database.path is not None
     assert config.options.dry_run is True
+
+
+def test_property_names_ignore_case_and_separators() -> None:
+    for spelling in ("DateAdded", "Date Added", "date_added", "date-added", "DATEADDED"):
+        data = {"sorts": [{"targets": ["**"], "sort_by": [{"property": spelling}]}]}
+        assert parse(data).sorts[0].levels[0].field.name == "DateAdded"
+
+
+def test_aliases_resolve_to_canonical_properties() -> None:
+    for alias, canonical in [
+        ("Tempo", "BPM"),
+        ("Colour", "Color"),
+        ("Duration", "Time"),
+        ("TrackNo", "TrackNumber"),
+        ("Format", "FileType"),
+        ("Stars", "Rating"),
+        ("Location", "FilePath"),
+    ]:
+        data = {"sorts": [{"targets": ["**"], "sort_by": [{"property": alias}]}]}
+        assert parse(data).sorts[0].levels[0].field.name == canonical
+
+
+def test_date_grouping_works_through_an_alias() -> None:
+    """Aliases must carry the canonical property's type through validation."""
+    data = {
+        "sorts": [
+            {"targets": ["**"], "sort_by": [{"property": "Added", "group": {"type": "month"}}]}
+        ]
+    }
+    assert parse(data).sorts[0].levels[0].field.name == "DateAdded"
+
+
+def test_alias_of_a_text_property_still_rejects_divisor() -> None:
+    data = {
+        "sorts": [
+            {
+                "targets": ["**"],
+                "sort_by": [{"property": "Name", "group": {"type": "divisor", "size": 2}}],
+            }
+        ]
+    }
+    with pytest.raises(ConfigError, match="numeric property"):
+        parse(data)

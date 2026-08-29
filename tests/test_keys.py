@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from rbsorter.keys import Camelot, key_sort_value, parse_key
+from rekordbox_playlist_sorter.keys import Camelot, key_sort_value, parse_key
 
 
 @pytest.mark.parametrize(
